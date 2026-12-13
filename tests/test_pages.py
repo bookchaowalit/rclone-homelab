@@ -37,6 +37,14 @@ class PagesTest(unittest.TestCase):
                 # A repeated id (e.g. a second id="main") would send anchors to the wrong element.
                 self.assertEqual(page.duplicate_ids, [], "ids must be unique")
 
+    def test_ids_are_not_trimmed(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<main id="main "></main>')
+        page.close()
+        self.assertEqual(page.main_ids, ["main "])  # so the main-landmark check fails
+
     def test_lang_title_charset_viewport(self):
         for path in PAGES:
             with self.subTest(page=path.name):

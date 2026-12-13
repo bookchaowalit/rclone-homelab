@@ -30,7 +30,7 @@ def drive_scopes(html: str) -> set[str]:
 
 class _Visible(HTMLParser):
     """Text a visitor sees: entities decoded; comments, <head>, <script>, <style>, <template>
-    and elements marked hidden or aria-hidden skipped; inline tags join their text
+    and elements marked hidden or display:none skipped (aria-hidden text is still seen); inline tags join their text
     (dri<wbr>ve is drive), other tags such as <br> or <p> break words."""
 
     SKIP = {"head", "script", "style", "template", "noscript"}
@@ -53,7 +53,6 @@ class _Visible(HTMLParser):
         hides = (
             tag in self.SKIP
             or "hidden" in a
-            or (a.get("aria-hidden") or "").lower() == "true"
             or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", a.get("style") or "")
             is not None
         )
@@ -108,6 +107,7 @@ class PrivacyTest(unittest.TestCase):
             "<code>dri<wbr>ve.readonly</code>",
             "Scopes<br>drive",
             "<p>Scopes</p><p>drive</p>",
+            '<code aria-hidden="true">drive.readonly</code>',
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
             "<code>drive&#46;readonly</code>",
@@ -121,7 +121,6 @@ class PrivacyTest(unittest.TestCase):
         for html in (
             "<!-- <code>drive.file</code> --><p>Hi</p>",
             "<p hidden><code>drive.file</code></p>",
-            '<p aria-hidden="true">drive.file</p>',
             '<p style="display: none">drive.file</p>',
             "<script>let s = 'drive.file'</script>",
         ):

@@ -17,6 +17,8 @@ VOID = {
     "link", "meta", "source", "track", "wbr",
 }
 
+URL_ATTRS = {"href", "src", "poster", "srcset"}
+
 # Elements whose src attribute loads a file.
 MEDIA = {"img", "script", "source", "video", "audio", "track", "iframe", "embed", "input"}
 
@@ -41,7 +43,8 @@ class Page(HTMLParser):
         self._in_title = False
 
     def handle_starttag(self, tag, attrs):
-        a = {k: (v or "").strip(" \t\n\r\f") for k, v in attrs}
+        # Browsers trim whitespace around URL attributes (not around ids or other values).
+        a = {k: (v or "").strip(" \t\n\r\f") if k in URL_ATTRS else (v or "") for k, v in attrs}
         if "id" in a:
             if a["id"] in self.ids:
                 self.duplicate_ids.append(a["id"])
