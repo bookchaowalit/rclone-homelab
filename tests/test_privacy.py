@@ -1,0 +1,57 @@
+"""The privacy policy is reachable from home and states what Google review needs to see."""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from site_parser import ROOT, parse  # noqa: E402
+
+PRIVACY = ROOT / "privacy.html"
+
+
+def text_of(path: Path) -> str:
+    raw = path.read_text(encoding="utf-8")
+    raw = re.sub(r"<style.*?</style>", " ", raw, flags=re.S)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))
+
+
+class PrivacyTest(unittest.TestCase):
+    def test_home_links_to_privacy(self):
+        self.assertIn("privacy.html", parse(ROOT / "index.html").links)
+
+    def test_has_last_updated_date(self):
+        match = re.search(r"Last updated: (\d{4}-\d{2}-\d{2})", text_of(PRIVACY))
+        self.assertIsNotNone(match, "missing 'Last updated: YYYY-MM-DD'")
+
+    def test_names_only_the_narrow_drive_scope(self):
+        text = text_of(PRIVACY)
+        self.assertIn("drive.file", text)
+        # The broad scopes must never be claimed.
+        for broad in ("drive.readonly", "auth/drive ", "drive.metadata"):
+            self.assertNotIn(broad, text)
+
+    def test_required_sections(self):
+        headings = re.findall(r"<h2>(.*?)</h2>", PRIVACY.read_text(encoding="utf-8"))
+        self.assertEqual(
+            headings,
+            [
+                "What it accesses",
+                "What it does with the data",
+                "Where data is kept",
+                "Removing access",
+            ],
+        )
+
+    def test_states_no_sharing_or_selling(self):
+        text = text_of(PRIVACY)
+        self.assertIn("not shared with, sold to, or read by anyone", text)
+        self.assertIn("not used for advertising", text)
+
+    def test_links_to_google_revoke_page(self):
+        self.assertIn("https://myaccount.google.com/permissions", parse(PRIVACY).links)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,84 @@
+"""Shared helpers for the static-site tests (stdlib only)."""
+
+from __future__ import annotations
+
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PAGES = sorted(ROOT.glob("*.html"))
+
+# Elements that never have a closing tag.
+VOID = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "source", "track", "wbr",
+}
+
+
+class Page(HTMLParser):
+    """Collects what the tests need and checks that tags are balanced."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[str] = []
+        self.errors: list[str] = []
+        self.html_lang: str | None = None
+        self.title = ""
+        self.metas: list[dict[str, str]] = []
+        self.links: list[str] = []  # href values of <a>
+        self.assets: list[str] = []  # src/href of img, script, link
+        self.ids: set[str] = set()
+        self.h1_count = 0
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "html":
+            self.html_lang = a.get("lang")
+        elif tag == "title":
+            self._in_title = True
+        elif tag == "meta":
+            self.metas.append(a)
+        elif tag == "a" and "href" in a:
+            self.links.append(a["href"])
+        elif tag in ("img", "script") and "src" in a:
+            self.assets.append(a["src"])
+        elif tag == "link" and "href" in a:
+            self.assets.append(a["href"])
+        elif tag == "h1":
+            self.h1_count += 1
+        if tag not in VOID:
+            self.stack.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        # <tag/> form: record it but do not push it on the stack.
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID and self.stack and self.stack[-1] == tag:
+            self.stack.pop()
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+        if tag in VOID:
+            return
+        if not self.stack or self.stack[-1] != tag:
+            self.errors.append(f"unexpected </{tag}>, open: {self.stack}")
+            return
+        self.stack.pop()
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+def parse(path: Path) -> Page:
+    page = Page()
+    page.feed(path.read_text(encoding="utf-8"))
+    page.close()
+    return page
+
+
+def is_internal(url: str) -> bool:
+    return not url.startswith(("http://", "https://", "mailto:", "tel:", "//", "data:"))
