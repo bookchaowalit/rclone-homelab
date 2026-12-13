@@ -26,6 +26,16 @@ def drive_scopes(html: str) -> set[str]:
     return {s.rstrip(".") for s in found}
 
 
+def style_hides(style: str) -> bool:
+    """True when an inline style hides the element: the last display and visibility
+    declarations win, as in CSS (display: none; display: block is shown)."""
+    props: dict[str, str] = {}
+    for decl in style.split(";"):
+        name, _, value = decl.partition(":")
+        props[name.strip().lower()] = value.strip().lower()
+    return props.get("display") == "none" or props.get("visibility") in ("hidden", "collapse")
+
+
 class _Visible(HTMLParser):
     """Text a visitor sees: entities decoded; comments, <head>, <script>, <style>, <template>
     and elements marked hidden or display:none skipped (aria-hidden text is still seen); inline tags join their text
@@ -42,6 +52,7 @@ class _Visible(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.open: list[tuple[str, bool]] = []  # (tag, hides its content)
+        self.h2: list[str] = []  # visible <h2> texts
 
     def _hidden(self) -> bool:
         return any(h for _, h in self.open)
@@ -51,13 +62,14 @@ class _Visible(HTMLParser):
         hides = (
             tag in self.SKIP
             or "hidden" in a
-            or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", a.get("style") or "")
-            is not None
+            or style_hides(a.get("style") or "")
         )
         if tag not in self.INLINE:
             self.parts.append(" ")
         if tag not in VOID:
             self.open.append((tag, bool(hides)))
+        if tag == "h2" and not self._hidden():
+            self.h2.append("")
 
     def handle_startendtag(self, tag, attrs):
         if tag not in self.INLINE:
@@ -74,13 +86,23 @@ class _Visible(HTMLParser):
     def handle_data(self, data):
         if not self._hidden():
             self.parts.append(data)
+            if any(t == "h2" for t, _ in self.open) and self.h2:
+                self.h2[-1] += data
 
 
-def visible_text(html: str) -> str:
+def _visible(html: str) -> _Visible:
     p = _Visible()
     p.feed(html)
     p.close()
-    return re.sub(r"\s+", " ", "".join(p.parts))
+    return p
+
+
+def visible_text(html: str) -> str:
+    return re.sub(r"\s+", " ", "".join(_visible(html).parts))
+
+
+def visible_h2(html: str) -> list[str]:
+    return [re.sub(r"\s+", " ", h).strip() for h in _visible(html).h2]
 
 
 class PrivacyTest(unittest.TestCase):
@@ -108,6 +130,7 @@ class PrivacyTest(unittest.TestCase):
             '<code aria-hidden="true">drive.readonly</code>',
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
+            '<p style="display: none; display: block">drive.readonly</p>',
             "<code>drive&#46;readonly</code>",
             "https://www&#46;googleapis.com/auth/drive",
         ):
@@ -120,13 +143,15 @@ class PrivacyTest(unittest.TestCase):
             "<!-- <code>drive.file</code> --><p>Hi</p>",
             "<p hidden><code>drive.file</code></p>",
             '<p style="display: none">drive.file</p>',
+            '<p style="display:block; visibility: hidden">drive.file</p>',
             "<script>let s = 'drive.file'</script>",
         ):
             with self.subTest(html=html):
                 self.assertEqual(drive_scopes(html), set())
 
     def test_required_sections(self):
-        headings = re.findall(r"<h2>(.*?)</h2>", PRIVACY.read_text(encoding="utf-8"))
+        # Visible headings only: a section commented out or hidden does not count.
+        headings = visible_h2(PRIVACY.read_text(encoding="utf-8"))
         self.assertEqual(
             headings,
             [
@@ -136,6 +161,10 @@ class PrivacyTest(unittest.TestCase):
                 "Removing access",
             ],
         )
+
+    def test_hidden_headings_do_not_count(self):
+        html = "<h2>A</h2><!-- <h2>B</h2> --><h2 hidden>C</h2><div hidden><h2>D</h2></div>"
+        self.assertEqual(visible_h2(html), ["A"])
 
     def test_states_no_sharing_or_selling(self):
         text = text_of(PRIVACY)

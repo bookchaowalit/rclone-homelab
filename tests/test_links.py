@@ -25,13 +25,18 @@ def resolve(page_path: Path, url: str) -> tuple[Path | None, str]:
     path, fragment = unquote(parts.path), unquote(parts.fragment)
     if not path:
         return None, fragment
+    return file_for(page_path, path), fragment
+
+
+def file_for(page_path: Path, path: str) -> Path:
+    """The file a decoded URL path points to, from page_path's folder ("/x" from the root)."""
     if path.startswith("/"):
         target = ROOT / path.lstrip("/")
     else:
         target = page_path.parent / path
     if target.is_dir() or path.endswith("/"):
         target = target / "index.html"
-    return target.resolve(), fragment
+    return target.resolve()
 
 
 class LinksTest(unittest.TestCase):
@@ -87,6 +92,10 @@ class LinksTest(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertTrue(is_internal(url))
 
+    def test_same_site_path_is_not_parsed_again(self):
+        rel = same_site_path(SITE_URL + "missing:index.html")
+        self.assertEqual(file_for(ROOT / "index.html", rel), (ROOT / "missing:index.html").resolve())
+
     def test_resolve_percent_decodes(self):
         target, fragment = resolve(ROOT / "index.html", "logo%20dark.svg#caf%C3%A9")
         self.assertEqual(target, (ROOT / "logo dark.svg").resolve())
@@ -131,7 +140,9 @@ class LinksTest(unittest.TestCase):
                     continue
                 with self.subTest(page=path.name, url=url):
                     self.assertTrue(url.startswith("https://"), url)
-                    target, fragment = resolve(ROOT / "index.html", rel or "./")
+                    # rel is already a path: parsing it as a URL again would read
+                    # "missing:index.html" as a scheme.
+                    target = file_for(ROOT / "index.html", unquote(rel) or "./")
                     self.assertTrue(inside_site(target), f"{url} leaves the site")
                     self.assertTrue(target.is_file(), f"{url} -> {target}")
                     if fragment := unquote(urlsplit(url).fragment):
