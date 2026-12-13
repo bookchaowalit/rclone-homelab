@@ -44,6 +44,20 @@ class LinksTest(unittest.TestCase):
                     if fragment:
                         self.assertIn(fragment, parse(target_path).ids)
 
+    def test_no_base_element(self):
+        # The checks here resolve URLs against the page's own address; <base> would change that.
+        for path in PAGES:
+            with self.subTest(page=path.name):
+                self.assertEqual(parse(path).base_count, 0)
+
+    def test_srcset_candidates_are_assets(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<img src="a.png" srcset="a.png 1x, missing@2x.png 2x">')
+        page.close()
+        self.assertEqual(page.assets, ["a.png", "a.png", "missing@2x.png"])
+
     def test_assets_resolve(self):
         for path in PAGES:
             page = parse(path)

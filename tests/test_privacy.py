@@ -25,7 +25,8 @@ def drive_scopes(html: str) -> set[str]:
     html = html_lib.unescape(html)
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
     found += re.findall(r"<code\b[^>]*>\s*(drive[\w.]*)\s*</code>", html)
-    found += re.findall(r"(?<![\w/.])(drive\.[a-z][\w.]*)", html)
+    # Any lowercase word "drive" or "drive.xxx" (prose uses "Google Drive").
+    found += re.findall(r"(?<![\w/.-])(drive(?:\.[a-z][\w.]*)?)(?![\w-])", html)
     return {s.rstrip(".") for s in found}
 
 
@@ -47,6 +48,7 @@ class PrivacyTest(unittest.TestCase):
             "https://www.googleapis.com/auth/drive",
             "<code>drive</code>",
             '<code class="scope">drive</code>',
+            "OAuth scopes: drive.file, drive",
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
             "<code>drive&#46;readonly</code>",

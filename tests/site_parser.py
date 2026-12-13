@@ -34,6 +34,7 @@ class Page(HTMLParser):
         self.ids: set[str] = set()
         self.duplicate_ids: list[str] = []
         self.h1_count = 0
+        self.base_count = 0  # <base> changes how every relative URL resolves
         self.main_ids: list[str] = []  # id of each <main> element ("" when it has none)
         self._in_title = False
 
@@ -55,6 +56,11 @@ class Page(HTMLParser):
             self.assets.append(a["src"])
         elif tag == "link" and "href" in a:
             self.assets.append(a["href"])
+        elif tag == "base":
+            self.base_count += 1
+        if tag in ("img", "source") and a.get("srcset"):
+            # "a.png 1x, b.png 2x": the URL is the first word of each candidate.
+            self.assets += [c.split()[0] for c in a["srcset"].split(",") if c.strip()]
         elif tag == "h1":
             self.h1_count += 1
         elif tag == "main":
