@@ -26,6 +26,8 @@ class PagesTest(unittest.TestCase):
                 page = parse(path)
                 self.assertEqual(page.errors, [])
                 self.assertEqual(page.stack, [], "unclosed tags")
+                # A repeated id (e.g. a second id="main") would send anchors to the wrong element.
+                self.assertEqual(page.duplicate_ids, [], "ids must be unique")
 
     def test_lang_title_charset_viewport(self):
         for path in PAGES:

@@ -1,5 +1,6 @@
 """The privacy policy is reachable from home and states what Google review needs to see."""
 
+import html as html_lib
 import re
 import sys
 import unittest
@@ -19,7 +20,9 @@ def text_of(path: Path) -> str:
 
 def drive_scopes(html: str) -> set[str]:
     """Every Google Drive scope a page names: full scope URLs, <code>drive...</code>, and
-    dotted names such as drive.readonly. A trailing sentence dot is not part of the scope."""
+    dotted names such as drive.readonly. A trailing sentence dot is not part of the scope.
+    Entities are decoded first, so drive&#46;readonly counts as what a reader sees."""
+    html = html_lib.unescape(html)
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
     found += re.findall(r"<code>\s*(drive[\w.]*)\s*</code>", html)
     found += re.findall(r"(?<![\w/.])(drive\.[a-z][\w.]*)", html)
@@ -45,6 +48,8 @@ class PrivacyTest(unittest.TestCase):
             "<code>drive</code>",
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
+            "<code>drive&#46;readonly</code>",
+            "https://www&#46;googleapis.com/auth/drive",
         ):
             with self.subTest(extra=extra):
                 html = f"<p><code>drive.file</code> and {extra}</p>"

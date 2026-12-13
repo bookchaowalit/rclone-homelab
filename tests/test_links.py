@@ -6,7 +6,15 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_parser import PAGES, ROOT, SITE_URL, inside_site, is_internal, parse  # noqa: E402
+from site_parser import (  # noqa: E402
+    PAGES,
+    ROOT,
+    SITE_URL,
+    inside_site,
+    is_internal,
+    parse,
+    same_site_path,
+)
 
 
 def resolve(page_path: Path, url: str) -> tuple[Path | None, str]:
@@ -55,12 +63,39 @@ class LinksTest(unittest.TestCase):
         self.assertTrue(inside_site(ROOT / "index.html"))
 
     def test_internal_urls_are_relative(self):
-        # GitHub Pages serves the site under /rclone-homelab/, so "/x" would miss it.
+        # GitHub Pages serves the site under /rclone-homelab/, so "/x" would miss it, and a full
+        # address of this site would skip the checks above. Only 404.html needs full addresses.
         for path in PAGES:
             page = parse(path)
-            for url in filter(is_internal, page.links + page.assets):
+            for url in page.links + page.assets:
                 with self.subTest(page=path.name, url=url):
-                    self.assertFalse(url.startswith("/"), url)
+                    if is_internal(url):
+                        self.assertFalse(url.startswith("/"), url)
+                    elif path.name != "404.html":
+                        self.assertIsNone(same_site_path(url), f"use a relative link: {url}")
+
+    def test_same_site_full_addresses_resolve(self):
+        for path in PAGES:
+            page = parse(path)
+            for url in page.links + page.assets:
+                rel = same_site_path(url)
+                if rel is None:
+                    continue
+                with self.subTest(page=path.name, url=url):
+                    self.assertTrue(url.startswith("https://"), url)
+                    target, fragment = resolve(ROOT / "index.html", rel or "./")
+                    self.assertTrue(inside_site(target), f"{url} leaves the site")
+                    self.assertTrue(target.is_file(), f"{url} -> {target}")
+                    if fragment := urlsplit(url).fragment:
+                        self.assertIn(fragment, parse(target).ids)
+
+    def test_same_site_path(self):
+        self.assertEqual(same_site_path(SITE_URL), "")
+        self.assertEqual(same_site_path(SITE_URL + "missing.html"), "missing.html")
+        self.assertEqual(same_site_path("http://BOOKCHAOWALIT.github.io/rclone-homelab"), "")
+        self.assertIsNone(same_site_path("https://bookchaowalit.github.io/rclone-homelab-x/"))
+        self.assertIsNone(same_site_path("https://example.com/rclone-homelab/"))
+        self.assertIsNone(same_site_path("index.html"))
 
     def test_external_links_use_https(self):
         for path in PAGES:

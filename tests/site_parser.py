@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted(ROOT.glob("*.html"))
@@ -31,6 +32,7 @@ class Page(HTMLParser):
         self.links: list[str] = []  # href values of <a>
         self.assets: list[str] = []  # src/href of img, script, link
         self.ids: set[str] = set()
+        self.duplicate_ids: list[str] = []
         self.h1_count = 0
         self.main_ids: list[str] = []  # id of each <main> element ("" when it has none)
         self._in_title = False
@@ -38,6 +40,8 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
         if "id" in a:
+            if a["id"] in self.ids:
+                self.duplicate_ids.append(a["id"])
             self.ids.add(a["id"])
         if tag == "html":
             self.html_lang = a.get("lang")
@@ -94,6 +98,20 @@ def inside_site(target: Path) -> bool:
     except ValueError:
         return False
     return not any(part.startswith(".") for part in rel.parts)
+
+
+def same_site_path(url: str) -> str | None:
+    """For an absolute URL into this site (any scheme), its path relative to the site root
+    ("" for the home page); None for any other URL."""
+    site, parts = urlsplit(SITE_URL), urlsplit(url)
+    if not parts.scheme or (parts.hostname or "") != site.hostname:
+        return None
+    base = site.path.rstrip("/")
+    if parts.path == base:
+        return ""
+    if not parts.path.startswith(base + "/"):
+        return None
+    return parts.path[len(base) + 1:]
 
 
 def is_internal(url: str) -> bool:
