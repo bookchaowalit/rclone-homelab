@@ -24,7 +24,7 @@ def drive_scopes(html: str) -> set[str]:
     Entities are decoded first, so drive&#46;readonly counts as what a reader sees."""
     html = html_lib.unescape(html)
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
-    found += re.findall(r"<code>\s*(drive[\w.]*)\s*</code>", html)
+    found += re.findall(r"<code\b[^>]*>\s*(drive[\w.]*)\s*</code>", html)
     found += re.findall(r"(?<![\w/.])(drive\.[a-z][\w.]*)", html)
     return {s.rstrip(".") for s in found}
 
@@ -46,6 +46,7 @@ class PrivacyTest(unittest.TestCase):
             "https://www.googleapis.com/auth/drive.",
             "https://www.googleapis.com/auth/drive",
             "<code>drive</code>",
+            '<code class="scope">drive</code>',
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
             "<code>drive&#46;readonly</code>",

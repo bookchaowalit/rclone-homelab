@@ -20,6 +20,14 @@ class PagesTest(unittest.TestCase):
                 head = path.read_text(encoding="utf-8").lstrip()[:15].lower()
                 self.assertTrue(head.startswith("<!doctype html>"))
 
+    def test_self_closing_non_void_is_an_error(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<main id="main"/><br/><svg><path d="M0 0"/></svg>')
+        page.close()
+        self.assertEqual(page.errors, ["<main/> is not self-closing in HTML"])
+
     def test_tags_balanced(self):
         for path in PAGES:
             with self.subTest(page=path.name):

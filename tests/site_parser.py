@@ -63,7 +63,11 @@ class Page(HTMLParser):
             self.stack.append(tag)
 
     def handle_startendtag(self, tag, attrs):
-        # <tag/> form: record it but do not push it on the stack.
+        # <tag/> form. In HTML the slash means nothing: <main/> opens a <main> that is never
+        # closed. Only void elements and SVG/MathML content may be written this way.
+        foreign = "svg" in self.stack or "math" in self.stack
+        if tag not in VOID and not foreign:
+            self.errors.append(f"<{tag}/> is not self-closing in HTML")
         self.handle_starttag(tag, attrs)
         if tag not in VOID and self.stack and self.stack[-1] == tag:
             self.stack.pop()

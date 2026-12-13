@@ -119,10 +119,11 @@ class LinksTest(unittest.TestCase):
     def test_not_found_page_links_home_by_full_address(self):
         # GitHub Pages shows 404.html at any missing address, e.g. /rclone-homelab/a/b, where a
         # relative link would point under /rclone-homelab/a/. So every link on it but the skip
-        # link must be absolute, and one must be the site's home.
-        links = parse(ROOT / "404.html").links
-        self.assertIn(SITE_URL, links)
-        for url in links:
+        # link must be absolute, and one must be the site's home. The same goes for assets
+        # (a relative style.css would be fetched from /rclone-homelab/a/style.css).
+        page = parse(ROOT / "404.html")
+        self.assertIn(SITE_URL, page.links)
+        for url in page.links + page.assets:
             with self.subTest(url=url):
                 self.assertTrue(url.startswith(("#", "https://")), url)
 
