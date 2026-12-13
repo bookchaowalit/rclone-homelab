@@ -21,7 +21,9 @@ def text_of(path: Path) -> str:
 def drive_scopes(html: str) -> set[str]:
     """Every Google Drive scope a page names: full scope URLs, <code>drive...</code>, and
     dotted names such as drive.readonly. A trailing sentence dot is not part of the scope.
-    Entities are decoded first, so drive&#46;readonly counts as what a reader sees."""
+    Only what a reader sees counts: comments, scripts and styles are dropped and entities
+    decoded first, so drive&#46;readonly counts and a scope only in a comment does not."""
+    html = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
     html = html_lib.unescape(html)
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
     found += re.findall(r"<code\b[^>]*>\s*(drive[\w.]*)\s*</code>", html)
@@ -57,6 +59,9 @@ class PrivacyTest(unittest.TestCase):
             with self.subTest(extra=extra):
                 html = f"<p><code>drive.file</code> and {extra}</p>"
                 self.assertNotEqual(drive_scopes(html), {"drive.file"})
+
+    def test_scope_check_ignores_hidden_text(self):
+        self.assertEqual(drive_scopes("<!-- <code>drive.file</code> --><p>Hi</p>"), set())
 
     def test_required_sections(self):
         headings = re.findall(r"<h2>(.*?)</h2>", PRIVACY.read_text(encoding="utf-8"))

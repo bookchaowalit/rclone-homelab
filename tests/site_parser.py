@@ -18,6 +18,9 @@ VOID = {
     "link", "meta", "source", "track", "wbr",
 }
 
+# Elements whose src attribute loads a file.
+MEDIA = {"img", "script", "source", "video", "audio", "track", "iframe", "embed", "input"}
+
 
 class Page(HTMLParser):
     """Collects what the tests need and checks that tags are balanced."""
@@ -52,12 +55,14 @@ class Page(HTMLParser):
             self.metas.append(a)
         elif tag == "a" and "href" in a:
             self.links.append(a["href"])
-        elif tag in ("img", "script") and "src" in a:
+        elif tag in MEDIA and "src" in a:
             self.assets.append(a["src"])
         elif tag == "link" and "href" in a:
             self.assets.append(a["href"])
         elif tag == "base":
             self.base_count += 1
+        if tag == "video" and a.get("poster"):
+            self.assets.append(a["poster"])
         if tag in ("img", "source") and a.get("srcset"):
             # "a.png 1x, b.png 2x": the URL is the first word of each candidate.
             self.assets += [c.split()[0] for c in a["srcset"].split(",") if c.strip()]

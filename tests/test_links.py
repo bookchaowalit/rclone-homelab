@@ -3,7 +3,7 @@
 import sys
 import unittest
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_parser import (  # noqa: E402
@@ -18,17 +18,19 @@ from site_parser import (  # noqa: E402
 
 
 def resolve(page_path: Path, url: str) -> tuple[Path | None, str]:
-    """Return the file an internal URL points to (None for same-page) and its fragment."""
+    """Return the file an internal URL points to (None for same-page) and its fragment,
+    both percent-decoded as a browser does (logo%20dark.svg is the file "logo dark.svg")."""
     parts = urlsplit(url)
-    if not parts.path:
-        return None, parts.fragment
-    if parts.path.startswith("/"):
-        target = ROOT / parts.path.lstrip("/")
+    path, fragment = unquote(parts.path), unquote(parts.fragment)
+    if not path:
+        return None, fragment
+    if path.startswith("/"):
+        target = ROOT / path.lstrip("/")
     else:
-        target = page_path.parent / parts.path
-    if target.is_dir() or parts.path.endswith("/"):
+        target = page_path.parent / path
+    if target.is_dir() or path.endswith("/"):
         target = target / "index.html"
-    return target.resolve(), parts.fragment
+    return target.resolve(), fragment
 
 
 class LinksTest(unittest.TestCase):
@@ -57,6 +59,19 @@ class LinksTest(unittest.TestCase):
         page.feed('<img src="a.png" srcset="a.png 1x, missing@2x.png 2x">')
         page.close()
         self.assertEqual(page.assets, ["a.png", "a.png", "missing@2x.png"])
+
+    def test_media_sources_and_poster_are_assets(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<video src="v.mp4" poster="p.jpg"><source src="v.webm"></video>')
+        page.close()
+        self.assertEqual(sorted(page.assets), ["p.jpg", "v.mp4", "v.webm"])
+
+    def test_resolve_percent_decodes(self):
+        target, fragment = resolve(ROOT / "index.html", "logo%20dark.svg#caf%C3%A9")
+        self.assertEqual(target, (ROOT / "logo dark.svg").resolve())
+        self.assertEqual(fragment, "café")
 
     def test_assets_resolve(self):
         for path in PAGES:
@@ -100,7 +115,7 @@ class LinksTest(unittest.TestCase):
                     target, fragment = resolve(ROOT / "index.html", rel or "./")
                     self.assertTrue(inside_site(target), f"{url} leaves the site")
                     self.assertTrue(target.is_file(), f"{url} -> {target}")
-                    if fragment := urlsplit(url).fragment:
+                    if fragment := unquote(urlsplit(url).fragment):
                         self.assertIn(fragment, parse(target).ids)
 
     def test_same_site_path(self):
