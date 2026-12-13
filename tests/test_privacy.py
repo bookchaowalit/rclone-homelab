@@ -1,13 +1,13 @@
 """The privacy policy is reachable from home and states what Google review needs to see."""
 
-import html as html_lib
 import re
 import sys
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_parser import ROOT, parse  # noqa: E402
+from site_parser import ROOT, VOID, parse  # noqa: E402
 
 PRIVACY = ROOT / "privacy.html"
 
@@ -18,21 +18,72 @@ def text_of(path: Path) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))
 
 
-INLINE_TAG = r"</?(?:a|abbr|b|bdi|bdo|cite|code|data|dfn|em|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)\b[^>]*>"
-
-
 def drive_scopes(html: str) -> set[str]:
     """Every Google Drive scope the visible text names: full scope URLs and any lowercase word
     "drive" or "drive.xxx" (prose says "Google Drive"). A trailing sentence dot is not part of
-    the scope. Comments, scripts and styles are dropped; inline tags are removed without a gap
-    (so dri<wbr>ve reads as drive) and all others, such as <br> or <p>, become a space; then
-    entities are decoded, to match what a reader sees."""
-    html = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
-    html = re.sub(INLINE_TAG, "", html)
-    text = html_lib.unescape(re.sub(r"<[^>]*>", " ", html))
+    the scope. The text is what a reader sees (see visible_text)."""
+    text = visible_text(html)
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", text)
     found += re.findall(r"(?<![\w/.-])(drive(?:\.[a-z][\w.]*)?)(?![\w-])", text)
     return {s.rstrip(".") for s in found}
+
+
+class _Visible(HTMLParser):
+    """Text a visitor sees: entities decoded; comments, <head>, <script>, <style>, <template>
+    and elements marked hidden or aria-hidden skipped; inline tags join their text
+    (dri<wbr>ve is drive), other tags such as <br> or <p> break words."""
+
+    SKIP = {"head", "script", "style", "template", "noscript"}
+    INLINE = {
+        "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd",
+        "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u",
+        "var", "wbr",
+    }
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.open: list[tuple[str, bool]] = []  # (tag, hides its content)
+
+    def _hidden(self) -> bool:
+        return any(h for _, h in self.open)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        hides = (
+            tag in self.SKIP
+            or "hidden" in a
+            or (a.get("aria-hidden") or "").lower() == "true"
+            or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", a.get("style") or "")
+            is not None
+        )
+        if tag not in self.INLINE:
+            self.parts.append(" ")
+        if tag not in VOID:
+            self.open.append((tag, bool(hides)))
+
+    def handle_startendtag(self, tag, attrs):
+        if tag not in self.INLINE:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.open) - 1, -1, -1):
+            if self.open[i][0] == tag:
+                del self.open[i:]
+                break
+        if tag not in self.INLINE:
+            self.parts.append(" ")
+
+    def handle_data(self, data):
+        if not self._hidden():
+            self.parts.append(data)
+
+
+def visible_text(html: str) -> str:
+    p = _Visible()
+    p.feed(html)
+    p.close()
+    return re.sub(r"\s+", " ", "".join(p.parts))
 
 
 class PrivacyTest(unittest.TestCase):
@@ -67,7 +118,15 @@ class PrivacyTest(unittest.TestCase):
                 self.assertNotEqual(drive_scopes(html), {"drive.file"})
 
     def test_scope_check_ignores_hidden_text(self):
-        self.assertEqual(drive_scopes("<!-- <code>drive.file</code> --><p>Hi</p>"), set())
+        for html in (
+            "<!-- <code>drive.file</code> --><p>Hi</p>",
+            "<p hidden><code>drive.file</code></p>",
+            '<p aria-hidden="true">drive.file</p>',
+            '<p style="display: none">drive.file</p>',
+            "<script>let s = 'drive.file'</script>",
+        ):
+            with self.subTest(html=html):
+                self.assertEqual(drive_scopes(html), set())
 
     def test_required_sections(self):
         headings = re.findall(r"<h2>(.*?)</h2>", PRIVACY.read_text(encoding="utf-8"))

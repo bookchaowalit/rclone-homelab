@@ -71,6 +71,14 @@ class LinksTest(unittest.TestCase):
         page.close()
         self.assertEqual(sorted(page.assets), ["p.jpg", "v.mp4", "v.webm"])
 
+    def test_url_attributes_are_trimmed_like_a_browser(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<a href=" /privacy.html\n">x</a>')
+        page.close()
+        self.assertEqual(page.links, ["/privacy.html"])  # then caught as not relative
+
     def test_scheme_urls_are_external(self):
         for url in ("http:privacy.html", "https://example.com/", "//cdn.example/x.js", "data:,x"):
             with self.subTest(url=url):

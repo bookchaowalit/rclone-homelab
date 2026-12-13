@@ -41,7 +41,7 @@ class Page(HTMLParser):
         self._in_title = False
 
     def handle_starttag(self, tag, attrs):
-        a = {k: (v or "") for k, v in attrs}
+        a = {k: (v or "").strip(" \t\n\r\f") for k, v in attrs}
         if "id" in a:
             if a["id"] in self.ids:
                 self.duplicate_ids.append(a["id"])
