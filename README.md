@@ -34,9 +34,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 They check that every page parses with balanced tags and has `lang`, a title, charset and a
-viewport meta; that internal links, anchors and assets resolve and are relative (the site lives under a
-sub-path); that the 404 page exists; and that
-the privacy policy is linked from home and keeps its required sections.
+viewport meta and one `<main>`; that internal links, anchors and assets resolve to files inside the site
+and are relative (the site lives under a sub-path); that the 404 page links home by its full address
+(it is shown at any missing address, however deep); and that the privacy policy is linked from home,
+names only the `drive.file` scope and keeps its required sections.
 
 ## CI
 

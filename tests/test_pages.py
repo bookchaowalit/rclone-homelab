@@ -47,7 +47,8 @@ class PagesTest(unittest.TestCase):
             with self.subTest(page=path.name):
                 page = parse(path)
                 self.assertEqual(page.h1_count, 1)
-                self.assertIn("main", page.ids)
+                # A real <main> element, not just any element with id="main".
+                self.assertEqual(page.main_ids, ["main"], "need exactly one <main id=\"main\">")
 
     def test_skip_link_targets_main(self):
         for path in PAGES:

@@ -7,6 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted(ROOT.glob("*.html"))
+# Where GitHub Pages serves the site. The 404 page is shown at any missing address,
+# however deep, so its links must be absolute (relative ones would resolve under that address).
+SITE_URL = "https://bookchaowalit.github.io/rclone-homelab/"
 
 # Elements that never have a closing tag.
 VOID = {
@@ -29,6 +32,7 @@ class Page(HTMLParser):
         self.assets: list[str] = []  # src/href of img, script, link
         self.ids: set[str] = set()
         self.h1_count = 0
+        self.main_ids: list[str] = []  # id of each <main> element ("" when it has none)
         self._in_title = False
 
     def handle_starttag(self, tag, attrs):
@@ -49,6 +53,8 @@ class Page(HTMLParser):
             self.assets.append(a["href"])
         elif tag == "h1":
             self.h1_count += 1
+        elif tag == "main":
+            self.main_ids.append(a.get("id", ""))
         if tag not in VOID:
             self.stack.append(tag)
 
@@ -78,6 +84,16 @@ def parse(path: Path) -> Page:
     page.feed(path.read_text(encoding="utf-8"))
     page.close()
     return page
+
+
+def inside_site(target: Path) -> bool:
+    """True when target is a published file of the site: under ROOT (a real path check, so a
+    sibling folder such as ROOT + "-other" does not count) and not in a hidden folder like .github."""
+    try:
+        rel = target.resolve().relative_to(ROOT)
+    except ValueError:
+        return False
+    return not any(part.startswith(".") for part in rel.parts)
 
 
 def is_internal(url: str) -> bool:

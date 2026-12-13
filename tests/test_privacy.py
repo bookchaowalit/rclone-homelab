@@ -17,6 +17,15 @@ def text_of(path: Path) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))
 
 
+def drive_scopes(html: str) -> set[str]:
+    """Every Google Drive scope a page names: full scope URLs, <code>drive...</code>, and
+    dotted names such as drive.readonly. A trailing sentence dot is not part of the scope."""
+    found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
+    found += re.findall(r"<code>\s*(drive[\w.]*)\s*</code>", html)
+    found += re.findall(r"(?<![\w/.])(drive\.[a-z][\w.]*)", html)
+    return {s.rstrip(".") for s in found}
+
+
 class PrivacyTest(unittest.TestCase):
     def test_home_links_to_privacy(self):
         self.assertIn("privacy.html", parse(ROOT / "index.html").links)
@@ -26,11 +35,20 @@ class PrivacyTest(unittest.TestCase):
         self.assertIsNotNone(match, "missing 'Last updated: YYYY-MM-DD'")
 
     def test_names_only_the_narrow_drive_scope(self):
-        text = text_of(PRIVACY)
-        self.assertIn("drive.file", text)
-        # The broad scopes must never be claimed.
-        for broad in ("drive.readonly", "auth/drive ", "drive.metadata"):
-            self.assertNotIn(broad, text)
+        self.assertEqual(drive_scopes(PRIVACY.read_text(encoding="utf-8")), {"drive.file"})
+
+    def test_scope_check_catches_broad_scopes(self):
+        # The check above must fail when a broad scope is listed next to drive.file.
+        for extra in (
+            "https://www.googleapis.com/auth/drive.",
+            "https://www.googleapis.com/auth/drive",
+            "<code>drive</code>",
+            "<code>drive.readonly</code>",
+            "drive.metadata.readonly",
+        ):
+            with self.subTest(extra=extra):
+                html = f"<p><code>drive.file</code> and {extra}</p>"
+                self.assertNotEqual(drive_scopes(html), {"drive.file"})
 
     def test_required_sections(self):
         headings = re.findall(r"<h2>(.*?)</h2>", PRIVACY.read_text(encoding="utf-8"))
