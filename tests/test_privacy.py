@@ -32,7 +32,8 @@ def style_hides(style: str) -> bool:
     props: dict[str, str] = {}
     for decl in style.split(";"):
         name, _, value = decl.partition(":")
-        props[name.strip().lower()] = value.strip().lower()
+        value = re.sub(r"\s*!\s*important\s*$", "", value.strip().lower())
+        props[name.strip().lower()] = value
     return props.get("display") == "none" or props.get("visibility") in ("hidden", "collapse")
 
 
@@ -144,6 +145,7 @@ class PrivacyTest(unittest.TestCase):
             "<p hidden><code>drive.file</code></p>",
             '<p style="display: none">drive.file</p>',
             '<p style="display:block; visibility: hidden">drive.file</p>',
+            '<p style="display: none !important">drive.file</p>',
             "<script>let s = 'drive.file'</script>",
         ):
             with self.subTest(html=html):

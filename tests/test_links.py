@@ -139,7 +139,9 @@ class LinksTest(unittest.TestCase):
                 if rel is None:
                     continue
                 with self.subTest(page=path.name, url=url):
-                    self.assertTrue(url.startswith("https://"), url)
+                    parts = urlsplit(url)
+                    self.assertEqual(parts.scheme, "https", url)
+                    self.assertTrue(parts.hostname, f"no host: {url}")
                     # rel is already a path: parsing it as a URL again would read
                     # "missing:index.html" as a scheme.
                     target = file_for(ROOT / "index.html", unquote(rel) or "./")
@@ -165,7 +167,9 @@ class LinksTest(unittest.TestCase):
                 if is_internal(url) or url.startswith(("mailto:", "tel:")):
                     continue
                 with self.subTest(page=path.name, url=url):
-                    self.assertTrue(url.startswith("https://"), url)
+                    parts = urlsplit(url)
+                    self.assertEqual(parts.scheme, "https", url)
+                    self.assertTrue(parts.hostname, f"no host: {url}")
 
     def test_every_page_but_home_links_home(self):
         for path in PAGES:
