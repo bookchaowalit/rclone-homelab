@@ -10,7 +10,7 @@ from site_parser import PAGES, ROOT, parse  # noqa: E402
 
 class PagesTest(unittest.TestCase):
     def test_expected_pages_exist(self):
-        names = {p.name for p in PAGES}
+        names = {p.relative_to(ROOT).as_posix() for p in PAGES}
         for required in ("index.html", "privacy.html", "404.html"):
             self.assertIn(required, names)
 

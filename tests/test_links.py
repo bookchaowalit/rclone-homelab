@@ -68,6 +68,14 @@ class LinksTest(unittest.TestCase):
         page.close()
         self.assertEqual(sorted(page.assets), ["p.jpg", "v.mp4", "v.webm"])
 
+    def test_scheme_urls_are_external(self):
+        for url in ("http:privacy.html", "https://example.com/", "//cdn.example/x.js", "data:,x"):
+            with self.subTest(url=url):
+                self.assertFalse(is_internal(url))
+        for url in ("privacy.html", "#main", "./", "a/b.png"):
+            with self.subTest(url=url):
+                self.assertTrue(is_internal(url))
+
     def test_resolve_percent_decodes(self):
         target, fragment = resolve(ROOT / "index.html", "logo%20dark.svg#caf%C3%A9")
         self.assertEqual(target, (ROOT / "logo dark.svg").resolve())
@@ -100,7 +108,7 @@ class LinksTest(unittest.TestCase):
                 with self.subTest(page=path.name, url=url):
                     if is_internal(url):
                         self.assertFalse(url.startswith("/"), url)
-                    elif path.name != "404.html":
+                    elif path != ROOT / "404.html":
                         self.assertIsNone(same_site_path(url), f"use a relative link: {url}")
 
     def test_same_site_full_addresses_resolve(self):
@@ -137,7 +145,7 @@ class LinksTest(unittest.TestCase):
 
     def test_every_page_but_home_links_home(self):
         for path in PAGES:
-            if path.name in ("index.html", "404.html"):  # 404: see the test below
+            if path in (ROOT / "index.html", ROOT / "404.html"):  # 404: see the test below
                 continue
             with self.subTest(page=path.name):
                 targets = {

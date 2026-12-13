@@ -19,16 +19,14 @@ def text_of(path: Path) -> str:
 
 
 def drive_scopes(html: str) -> set[str]:
-    """Every Google Drive scope a page names: full scope URLs, <code>drive...</code>, and
-    dotted names such as drive.readonly. A trailing sentence dot is not part of the scope.
-    Only what a reader sees counts: comments, scripts and styles are dropped and entities
-    decoded first, so drive&#46;readonly counts and a scope only in a comment does not."""
+    """Every Google Drive scope the visible text names: full scope URLs and any lowercase word
+    "drive" or "drive.xxx" (prose says "Google Drive"). A trailing sentence dot is not part of
+    the scope. Comments, scripts and styles are dropped, the other tags removed without a gap
+    (so dri<wbr>ve reads as drive) and entities decoded, to match what a reader sees."""
     html = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
-    html = html_lib.unescape(html)
-    found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", html)
-    found += re.findall(r"<code\b[^>]*>\s*(drive[\w.]*)\s*</code>", html)
-    # Any lowercase word "drive" or "drive.xxx" (prose uses "Google Drive").
-    found += re.findall(r"(?<![\w/.-])(drive(?:\.[a-z][\w.]*)?)(?![\w-])", html)
+    text = html_lib.unescape(re.sub(r"<[^>]*>", "", html))
+    found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", text)
+    found += re.findall(r"(?<![\w/.-])(drive(?:\.[a-z][\w.]*)?)(?![\w-])", text)
     return {s.rstrip(".") for s in found}
 
 
@@ -51,6 +49,7 @@ class PrivacyTest(unittest.TestCase):
             "<code>drive</code>",
             '<code class="scope">drive</code>',
             "OAuth scopes: drive.file, drive",
+            "<code>dri<wbr>ve.readonly</code>",
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
             "<code>drive&#46;readonly</code>",

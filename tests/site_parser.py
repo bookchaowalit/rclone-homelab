@@ -7,7 +7,6 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = sorted(ROOT.glob("*.html"))
 # Where GitHub Pages serves the site. The 404 page is shown at any missing address,
 # however deep, so its links must be absolute (relative ones would resolve under that address).
 SITE_URL = "https://bookchaowalit.github.io/rclone-homelab/"
@@ -130,4 +129,12 @@ def same_site_path(url: str) -> str | None:
 
 
 def is_internal(url: str) -> bool:
-    return not url.startswith(("http://", "https://", "mailto:", "tel:", "//", "data:"))
+    """A URL a browser resolves against the page: no scheme (so http:privacy.html is external)
+    and not protocol-relative (//host/...)."""
+    return not urlsplit(url).scheme and not url.startswith("//")
+
+
+# Every published page, in subfolders too (not hidden folders, not the tests).
+PAGES = sorted(
+    p for p in ROOT.rglob("*.html") if inside_site(p) and p.relative_to(ROOT).parts[0] != "tests"
+)
