@@ -18,13 +18,18 @@ def text_of(path: Path) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))
 
 
+INLINE_TAG = r"</?(?:a|abbr|b|bdi|bdo|cite|code|data|dfn|em|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)\b[^>]*>"
+
+
 def drive_scopes(html: str) -> set[str]:
     """Every Google Drive scope the visible text names: full scope URLs and any lowercase word
     "drive" or "drive.xxx" (prose says "Google Drive"). A trailing sentence dot is not part of
-    the scope. Comments, scripts and styles are dropped, the other tags removed without a gap
-    (so dri<wbr>ve reads as drive) and entities decoded, to match what a reader sees."""
+    the scope. Comments, scripts and styles are dropped; inline tags are removed without a gap
+    (so dri<wbr>ve reads as drive) and all others, such as <br> or <p>, become a space; then
+    entities are decoded, to match what a reader sees."""
     html = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
-    text = html_lib.unescape(re.sub(r"<[^>]*>", "", html))
+    html = re.sub(INLINE_TAG, "", html)
+    text = html_lib.unescape(re.sub(r"<[^>]*>", " ", html))
     found = re.findall(r"googleapis\.com/auth/(drive[\w.]*)", text)
     found += re.findall(r"(?<![\w/.-])(drive(?:\.[a-z][\w.]*)?)(?![\w-])", text)
     return {s.rstrip(".") for s in found}
@@ -50,6 +55,8 @@ class PrivacyTest(unittest.TestCase):
             '<code class="scope">drive</code>',
             "OAuth scopes: drive.file, drive",
             "<code>dri<wbr>ve.readonly</code>",
+            "Scopes<br>drive",
+            "<p>Scopes</p><p>drive</p>",
             "<code>drive.readonly</code>",
             "drive.metadata.readonly",
             "<code>drive&#46;readonly</code>",

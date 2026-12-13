@@ -63,8 +63,7 @@ class Page(HTMLParser):
         if tag == "video" and a.get("poster"):
             self.assets.append(a["poster"])
         if tag in ("img", "source") and a.get("srcset"):
-            # "a.png 1x, b.png 2x": the URL is the first word of each candidate.
-            self.assets += [c.split()[0] for c in a["srcset"].split(",") if c.strip()]
+            self.assets += srcset_urls(a["srcset"])
         elif tag == "h1":
             self.h1_count += 1
         elif tag == "main":
@@ -97,6 +96,28 @@ class Page(HTMLParser):
             self.title += data
 
 
+def srcset_urls(value: str) -> list[str]:
+    """The URLs of a srcset, as the HTML spec splits it: each URL is a run of non-space
+    characters (it may hold commas) ending a candidate when followed by a descriptor or comma;
+    commas trailing the URL are separators, and a descriptor runs to the next comma."""
+    urls, i = [], 0
+    while i < len(value):
+        while i < len(value) and (value[i].isspace() or value[i] == ","):
+            i += 1
+        start = i
+        while i < len(value) and not value[i].isspace():
+            i += 1
+        url = value[start:i]
+        if url.endswith(","):
+            url = url.rstrip(",")
+        else:
+            while i < len(value) and value[i] != ",":  # skip the descriptor
+                i += 1
+        if url:
+            urls.append(url)
+    return urls
+
+
 def parse(path: Path) -> Page:
     page = Page()
     page.feed(path.read_text(encoding="utf-8"))
@@ -120,6 +141,8 @@ def same_site_path(url: str) -> str | None:
     site, parts = urlsplit(SITE_URL), urlsplit(url)
     if not parts.scheme or (parts.hostname or "") != site.hostname:
         return None
+    if parts.port not in (None, {"https": 443, "http": 80}.get(parts.scheme.lower())):
+        return None  # another port is another origin
     base = site.path.rstrip("/")
     if parts.path == base:
         return ""

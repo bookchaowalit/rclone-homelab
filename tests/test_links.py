@@ -14,6 +14,7 @@ from site_parser import (  # noqa: E402
     is_internal,
     parse,
     same_site_path,
+    srcset_urls,
 )
 
 
@@ -59,6 +60,8 @@ class LinksTest(unittest.TestCase):
         page.feed('<img src="a.png" srcset="a.png 1x, missing@2x.png 2x">')
         page.close()
         self.assertEqual(page.assets, ["a.png", "a.png", "missing@2x.png"])
+        self.assertEqual(srcset_urls("a.png,b.png 2x"), ["a.png,b.png"])
+        self.assertEqual(srcset_urls("a.png, b.png 2x,c.png"), ["a.png", "b.png", "c.png"])
 
     def test_media_sources_and_poster_are_assets(self):
         from site_parser import Page
@@ -132,6 +135,8 @@ class LinksTest(unittest.TestCase):
         self.assertEqual(same_site_path("http://BOOKCHAOWALIT.github.io/rclone-homelab"), "")
         self.assertIsNone(same_site_path("https://bookchaowalit.github.io/rclone-homelab-x/"))
         self.assertIsNone(same_site_path("https://example.com/rclone-homelab/"))
+        self.assertIsNone(same_site_path("https://bookchaowalit.github.io:444/rclone-homelab/"))
+        self.assertEqual(same_site_path("https://bookchaowalit.github.io:443/rclone-homelab/"), "")
         self.assertIsNone(same_site_path("index.html"))
 
     def test_external_links_use_https(self):
