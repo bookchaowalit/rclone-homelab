@@ -44,7 +44,12 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         # Browsers trim whitespace around URL attributes (not around ids or other values).
-        a = {k: (v or "").strip(" \t\n\r\f") if k in URL_ATTRS else (v or "") for k, v in attrs}
+        a: dict[str, str] = {}
+        for k, v in attrs:
+            if k in a:  # a browser keeps the first one; flag it rather than guess
+                self.errors.append(f"<{tag}> repeats the {k} attribute")
+                continue
+            a[k] = (v or "").strip(" \t\n\r\f") if k in URL_ATTRS else (v or "")
         if "id" in a:
             if a["id"] in self.ids:
                 self.duplicate_ids.append(a["id"])

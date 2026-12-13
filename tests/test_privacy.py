@@ -13,9 +13,7 @@ PRIVACY = ROOT / "privacy.html"
 
 
 def text_of(path: Path) -> str:
-    raw = path.read_text(encoding="utf-8")
-    raw = re.sub(r"<style.*?</style>", " ", raw, flags=re.S)
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))
+    return visible_text(path.read_text(encoding="utf-8"))
 
 
 def drive_scopes(html: str) -> set[str]:

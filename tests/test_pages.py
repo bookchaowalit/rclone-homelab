@@ -37,6 +37,15 @@ class PagesTest(unittest.TestCase):
                 # A repeated id (e.g. a second id="main") would send anchors to the wrong element.
                 self.assertEqual(page.duplicate_ids, [], "ids must be unique")
 
+    def test_repeated_attribute_is_an_error(self):
+        from site_parser import Page
+
+        page = Page()
+        page.feed('<a href="missing.html" href="privacy.html">x</a>')
+        page.close()
+        self.assertEqual(page.links, ["missing.html"])  # the one a browser follows
+        self.assertEqual(page.errors, ["<a> repeats the href attribute"])
+
     def test_ids_are_not_trimmed(self):
         from site_parser import Page
 
