@@ -18,7 +18,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
 
   design-floor:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@3c5e72882cb0f65269df2903d38c891004f2cdd9 # v1.6.11
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3
     with:
       # Static site: no build step; the checker serves the committed files.
       build-command: ""
