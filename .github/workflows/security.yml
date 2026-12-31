@@ -1,0 +1,26 @@
+# Shared security baseline: Gitleaks (secrets), Semgrep CE (code), OSV-Scanner and Trivy (dependencies, config).
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # `edited` rescans a PR whose base branch changed; title/body edits are skipped below.
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+  # Weekly scan: finds newly published problems and commits no push run saw.
+  schedule:
+    - cron: "37 3 * * 1"
+
+permissions:
+  contents: read
+
+# No concurrency group on purpose: a cancelled run could leave a pushed range unscanned.
+
+jobs:
+  security:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3
+    with:
+      # Public repository: GitHub-hosted, never the homelab runners.
+      runner: '["ubuntu-latest"]'
