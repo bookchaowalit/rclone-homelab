@@ -20,7 +20,7 @@ permissions:
 jobs:
   security:
     if: github.event.action != 'edited' || github.event.changes.base != null
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
     with:
       # Public repository: GitHub-hosted, never the homelab runners.
       runner: '["ubuntu-latest"]'
