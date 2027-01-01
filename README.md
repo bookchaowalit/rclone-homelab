@@ -43,3 +43,8 @@ names only the `drive.file` scope and keeps its required sections.
 
 `.github/workflows/ci.yml` runs the tests and the shared design-floor check
 (`bookchaowalit/platform-ci-workflows`) on every pull request and on `main`.
+
+`.github/workflows/security.yml` runs the shared security scan from the same repository on every
+pull request, on `main` and once a week.
+
+What a change must meet is listed under "Acceptance criteria" in [PRODUCT.md](PRODUCT.md).
